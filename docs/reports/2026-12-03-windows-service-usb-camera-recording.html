@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CameraRecorder.cs와 Worker.cs 전체 원문, 파일별 복사 버튼, ffmpeg.exe 배치 및 카메라명·30초 설정 안내.">
+  <title>Windows 서비스 USB 카메라 녹화 코드 | OpenClaw Research</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#f4f6fb; --surface:#fff; --text:#172033; --muted:#536079; --line:#dce2ee; --accent:#4338ca; --soft:#eef2ff; --code:#101827; --code-text:#e2e8f0; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0b101a; --surface:#141c2a; --text:#eef2ff; --muted:#aab7cc; --line:#2a3549; --accent:#a5b4fc; --soft:#202a46; --code:#090e18; } }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.7; }
+    main { max-width:960px; margin:auto; padding:2rem 1.25rem 4rem; }
+    a { color:var(--accent); text-underline-offset:3px; }
+    .back { font-size:.9rem; }
+    .meta { margin:1.7rem 0 .5rem; color:var(--muted); font-size:.85rem; }
+    h1 { font-size:clamp(1.8rem,5vw,2.65rem); line-height:1.25; letter-spacing:-.04em; margin:.4rem 0 1rem; }
+    h2 { font-size:1.3rem; line-height:1.4; margin:0; }
+    p { margin:.6rem 0 1rem; }
+    .lead { font-size:1.05rem; color:var(--muted); max-width:48rem; }
+    nav { display:flex; flex-wrap:wrap; gap:.6rem; margin:1.4rem 0 2rem; }
+    nav a { background:var(--soft); padding:.45rem .85rem; border:1px solid var(--line); border-radius:8px; text-decoration:none; font-weight:600; }
+    section { scroll-margin-top:1rem; }
+    .guide,.script { background:var(--surface); border:1px solid var(--line); border-radius:14px; margin:1.2rem 0; overflow:hidden; }
+    .guide { padding:1.4rem; }
+    .guide ol { padding-left:1.4rem; margin-bottom:0; }
+    .guide li { margin:.6rem 0; }
+    code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.9em; }
+    p code,li code { background:var(--soft); padding:.12rem .35rem; border-radius:4px; overflow-wrap:anywhere; }
+    pre { margin:0; padding:1.25rem; background:var(--code); color:var(--code-text); overflow-x:auto; tab-size:4; line-height:1.65; }
+    pre code { font-size:.85rem; white-space:pre; user-select:text; }
+    .tree { border-radius:8px; margin-top:1rem; }
+    .script-head { padding:1.1rem 1.25rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.8rem; }
+    .script-head p { font-size:.9rem; color:var(--muted); margin:.2rem 0 0; }
+    .actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+    button { font:inherit; font-size:.85rem; font-weight:600; border:1px solid var(--line); border-radius:7px; padding:.55rem .8rem; background:var(--surface); color:var(--text); cursor:pointer; }
+    .copy { background:var(--accent); border-color:var(--accent); color:#fff; }
+    @media (prefers-color-scheme: dark) { .copy { color:#111827; } }
+    button:hover { filter:brightness(.94); }
+    button:disabled { opacity:.7; cursor:wait; }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+    .status { display:block; min-height:1.8rem; padding:0 1.25rem; font-size:.8rem; color:var(--muted); }
+    .note { border-left:3px solid var(--accent); padding-left:1rem; color:var(--muted); font-size:.9rem; margin:1.5rem 0; }
+    footer { margin-top:2rem; border-top:1px solid var(--line); padding-top:1rem; font-size:.85rem; color:var(--muted); }
+    @media (max-width:560px) { main { padding:1.25rem .8rem 3rem; } .guide { padding:1rem; } .script-head { padding:1rem; } pre { padding:1rem; } .actions { width:100%; } .actions button { flex:1; } }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">← 보고서 목록</a>
+  <header>
+    <p class="meta">OpenClaw Research · 2026-12-03</p>
+    <h1>Windows 서비스 USB 카메라 녹화 코드</h1>
+    <p class="lead">직전 대화에서 제공한 <code>CameraRecorder.cs</code>와 <code>Worker.cs</code> 전체 코드를 그대로 수록했습니다. 각 파일의 ‘코드 복사’ 버튼을 누르거나 코드 영역을 직접 선택해 복사하세요.</p>
+    <nav aria-label="파일 바로가기">
+      <a href="#camera-recorder">CameraRecorder.cs</a>
+      <a href="#worker">Worker.cs</a>
+    </nav>
+  </header>
+
+  <section class="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">프로젝트 적용 및 배치</h2>
+    <ol>
+      <li>기존 <code>WorkAliveWorkerService</code> 프로젝트에 <code>CameraRecorder.cs</code>를 추가하고 <code>Worker.cs</code>를 아래 코드로 교체하세요. 이 두 파일을 적용하기 위한 <strong>추가 NuGet 패키지는 필요 없습니다.</strong></li>
+      <li><code>Worker.cs</code>의 <code>string cameraName = &quot;USB Camera&quot;;</code>에서 <code>USB Camera</code>를 실제 USB 카메라 장치명으로 바꾸세요. 녹화 시간은 같은 파일의 <code>int durationSeconds = 30;</code>으로 지정하며, 현재 값은 <strong>30초</strong>입니다.</li>
+      <li>발행 결과물 전체를 배치하고 <code>ffmpeg.exe</code>를 서비스 EXE와 <strong>동일한 폴더</strong>에 넣으세요. 코드는 <code>AppContext.BaseDirectory</code>를 기준으로 FFmpeg를 찾습니다.</li>
+    </ol>
+    <pre class="tree"><code>C:\dev\
+├── WorkAliveWorkerService.exe
+├── WorkAliveWorkerService.dll
+├── ffmpeg.exe
+├── 기타 발행 결과물
+└── Videos\  ← 코드에서 자동 생성
+    └── yyyyMMdd_HHmmss.mp4</code></pre>
+    <p>서비스 시작 시 한 번 녹화해 실행 파일 폴더 아래 <code>Videos</code>에 MP4로 저장한 뒤 대기합니다. 기존 <code>Program.cs</code>와 설치·삭제 스크립트는 그대로 사용합니다.</p>
+  </section>
+
+  <section id="camera-recorder" class="script" aria-labelledby="camera-recorder-title">
+    <div class="script-head">
+      <div><h2 id="camera-recorder-title">CameraRecorder.cs</h2><p>FFmpeg 실행과 녹화 완료·취소 처리</p></div>
+      <div class="actions">
+        <button class="copy" type="button" data-copy data-source="camera-recorder-code" data-filename="CameraRecorder.cs" aria-label="CameraRecorder.cs 전체 코드 복사">코드 복사</button>
+      </div>
+    </div>
+    <span id="camera-recorder-code-status" class="status" role="status" aria-live="polite"></span>
+    <pre tabindex="0" aria-label="CameraRecorder.cs 전체 코드"><code id="camera-recorder-code" class="language-csharp" data-filename="CameraRecorder.cs">using System.Diagnostics;
+
+namespace WorkAliveWorkerService;
+
+public class CameraRecorder
+{
+    public async Task RecordAsync(
+        string cameraName,
+        string outputPath,
+        int durationSeconds,
+        CancellationToken cancellationToken)
+    {
+        string ffmpegPath = Path.Combine(
+            AppContext.BaseDirectory, &quot;ffmpeg.exe&quot;);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = ffmpegPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true
+        };
+
+        string[] arguments =
+        {
+            &quot;-nostdin&quot;,
+            &quot;-f&quot;, &quot;dshow&quot;,
+            &quot;-i&quot;, $&quot;video={cameraName}&quot;,
+            &quot;-t&quot;, durationSeconds.ToString(),
+            &quot;-c:v&quot;, &quot;libx264&quot;,
+            &quot;-pix_fmt&quot;, &quot;yuv420p&quot;,
+            &quot;-an&quot;,
+            outputPath
+        };
+
+        foreach (string argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = new Process
+        {
+            StartInfo = startInfo
+        };
+
+        process.Start();
+
+        var errorTask = process.StandardError.ReadToEndAsync();
+
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+
+            throw;
+        }
+
+        string error = await errorTask;
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException(error);
+        }
+    }
+}
+</code></pre>
+  </section>
+
+  <section id="worker" class="script" aria-labelledby="worker-title">
+    <div class="script-head">
+      <div><h2 id="worker-title">Worker.cs</h2><p>서비스 시작 시 30초 녹화 후 대기</p></div>
+      <div class="actions">
+        <button class="copy" type="button" data-copy data-source="worker-code" data-filename="Worker.cs" aria-label="Worker.cs 전체 코드 복사">코드 복사</button>
+      </div>
+    </div>
+    <span id="worker-code-status" class="status" role="status" aria-live="polite"></span>
+    <pre tabindex="0" aria-label="Worker.cs 전체 코드"><code id="worker-code" class="language-csharp" data-filename="Worker.cs">namespace WorkAliveWorkerService;
+
+public class Worker : BackgroundService
+{
+    private readonly ILogger&lt;Worker&gt; _logger;
+    private readonly CameraRecorder _recorder = new();
+
+    public Worker(ILogger&lt;Worker&gt; logger)
+    {
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(
+        CancellationToken stoppingToken)
+    {
+        string cameraName = &quot;USB Camera&quot;;
+        int durationSeconds = 30;
+
+        string saveDirectory = Path.Combine(
+            AppContext.BaseDirectory, &quot;Videos&quot;);
+
+        Directory.CreateDirectory(saveDirectory);
+
+        string fileName =
+            $&quot;{DateTime.Now:yyyyMMdd_HHmmss}.mp4&quot;;
+
+        string outputPath = Path.Combine(
+            saveDirectory, fileName);
+
+        _logger.LogInformation(&quot;Recording started.&quot;);
+
+        await _recorder.RecordAsync(
+            cameraName,
+            outputPath,
+            durationSeconds,
+            stoppingToken);
+
+        _logger.LogInformation(
+            &quot;Recording completed: {Path}&quot;, outputPath);
+
+        await Task.Delay(
+            Timeout.Infinite, stoppingToken);
+    }
+}
+</code></pre>
+  </section>
+
+  <p class="note">두 C# 파일은 원래 대화의 코드를 수정 없이 수록했습니다. 실제 Windows 환경에서 컴파일 및 실행 검증은 하지 않았습니다.</p>
+  <noscript><p class="note">스크립트 실행이 꺼져 있어 버튼을 사용할 수 없습니다. 표시된 코드를 직접 선택해 복사하세요.</p></noscript>
+  <footer><a href="../index.html">← OpenClaw Research 보고서 목록</a></footer>
+</main>
+<script>
+  (function () {
+    function sourceOf(button) {
+      return document.getElementById(button.dataset.source);
+    }
+    function statusOf(button) {
+      return document.getElementById(button.dataset.source + '-status');
+    }
+    function selectCode(code) {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    function legacyCopy(text) {
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;top:0;left:-9999px;';
+      document.body.appendChild(field);
+      try {
+        field.select();
+        return document.execCommand('copy');
+      } finally {
+        field.remove();
+      }
+    }
+    document.querySelectorAll('[data-copy]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const code = sourceOf(button);
+        const status = statusOf(button);
+        let copied = false;
+        button.disabled = true;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(code.textContent);
+            copied = true;
+          }
+        } catch (error) { /* Try the fallback below. */ }
+        if (!copied) {
+          try { copied = legacyCopy(code.textContent); } catch (error) { /* Select for manual copy below. */ }
+        }
+        button.disabled = false;
+        button.focus({ preventScroll: true });
+        if (copied) {
+          status.textContent = button.dataset.filename + ' 전체 코드를 복사했습니다.';
+        } else {
+          selectCode(code);
+          status.textContent = '코드가 선택되었습니다. Ctrl+C 또는 ⌘C로 복사하세요.';
+        }
+      });
+    });
+  })();
+</script>
+</body>
+</html>
