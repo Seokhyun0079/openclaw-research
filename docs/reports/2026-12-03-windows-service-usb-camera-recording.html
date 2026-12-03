@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="CameraRecorder.cs와 Worker.cs 전체 원문, 파일별 복사 버튼, ffmpeg.exe 배치 및 카메라명·30초 설정 안내.">
-  <title>Windows 서비스 USB 카메라 녹화 코드 | OpenClaw Research</title>
+  <meta name="description" content="OpenCvSharp 기반 CameraRecorder.cs·Worker.cs 전체 코드와 파일별 복사 버튼. NuGet 설치, 카메라 인덱스·30초 설정, Windows x64 발행 안내.">
+  <title>Windows 서비스 USB 카메라 녹화 코드 · OpenCvSharp | OpenClaw Research</title>
   <style>
     :root { color-scheme: light dark; --bg:#f4f6fb; --surface:#fff; --text:#172033; --muted:#536079; --line:#dce2ee; --accent:#4338ca; --soft:#eef2ff; --code:#101827; --code-text:#e2e8f0; }
     @media (prefers-color-scheme: dark) { :root { --bg:#0b101a; --surface:#141c2a; --text:#eef2ff; --muted:#aab7cc; --line:#2a3549; --accent:#a5b4fc; --soft:#202a46; --code:#090e18; } }
@@ -49,9 +49,9 @@
 <main>
   <a class="back" href="../index.html">← 보고서 목록</a>
   <header>
-    <p class="meta">OpenClaw Research · 2026-12-03</p>
-    <h1>Windows 서비스 USB 카메라 녹화 코드</h1>
-    <p class="lead">직전 대화에서 제공한 <code>CameraRecorder.cs</code>와 <code>Worker.cs</code> 전체 코드를 그대로 수록했습니다. 각 파일의 ‘코드 복사’ 버튼을 누르거나 코드 영역을 직접 선택해 복사하세요.</p>
+    <p class="meta">OpenClaw Research · 2026-12-03 작성 / 2026-12-04 OpenCvSharp로 수정</p>
+    <h1>Windows 서비스 USB 카메라 녹화 코드 · OpenCvSharp</h1>
+    <p class="lead">OpenCvSharp로 USB 카메라 영상을 읽고 MP4로 저장하는 두 파일의 전체 코드입니다. 서비스 프로세스 안에서 라이브러리를 호출하며, 별도의 <code>ffmpeg.exe</code>를 실행하지 않습니다. 파일마다 ‘코드 복사’를 누르거나 코드 영역을 직접 선택해 복사하세요.</p>
     <nav aria-label="파일 바로가기">
       <a href="#camera-recorder">CameraRecorder.cs</a>
       <a href="#worker">Worker.cs</a>
@@ -61,98 +61,132 @@
   <section class="guide" aria-labelledby="guide-title">
     <h2 id="guide-title">프로젝트 적용 및 배치</h2>
     <ol>
-      <li>기존 <code>WorkAliveWorkerService</code> 프로젝트에 <code>CameraRecorder.cs</code>를 추가하고 <code>Worker.cs</code>를 아래 코드로 교체하세요. 이 두 파일을 적용하기 위한 <strong>추가 NuGet 패키지는 필요 없습니다.</strong></li>
-      <li><code>Worker.cs</code>의 <code>string cameraName = &quot;USB Camera&quot;;</code>에서 <code>USB Camera</code>를 실제 USB 카메라 장치명으로 바꾸세요. 녹화 시간은 같은 파일의 <code>int durationSeconds = 30;</code>으로 지정하며, 현재 값은 <strong>30초</strong>입니다.</li>
-      <li>발행 결과물 전체를 배치하고 <code>ffmpeg.exe</code>를 서비스 EXE와 <strong>동일한 폴더</strong>에 넣으세요. 코드는 <code>AppContext.BaseDirectory</code>를 기준으로 FFmpeg를 찾습니다.</li>
+      <li>기존 <code>WorkAliveWorkerService</code> 프로젝트의 NuGet 패키지 관리에서 <code>OpenCvSharp4</code>와 <code>OpenCvSharp4.runtime.win</code>을 <strong>둘 다</strong> 설치하세요. 아래 코드는 두 패키지의 <code>4.14.0.20261127</code> 버전을 기준으로 작성했습니다. 영상 입출력이 빠진 <code>Slim</code> 패키지는 사용하지 마세요.</li>
+      <li><code>CameraRecorder.cs</code>를 추가하거나 교체하고, <code>Worker.cs</code>를 아래 코드로 교체하세요. 기존 <code>Program.cs</code>와 서비스 설치·삭제 스크립트는 그대로 사용합니다.</li>
+      <li><code>Worker.cs</code>의 <code>int cameraIndex = 0;</code>은 카메라 선택 값입니다. <code>0</code>은 첫 번째 카메라, <code>1</code>은 두 번째 카메라이므로 USB 카메라에 해당하는 번호를 지정하세요. 기존 장치명 문자열 대신 번호를 사용합니다. <code>int durationSeconds = 30;</code>이 녹화 시간(초)입니다.</li>
+      <li>대상 런타임을 <strong><code>win-x64</code></strong>로 발행하세요. 단일 파일 게시와 트리밍은 끄고, EXE와 DLL 및 <code>runtimes</code>가 있다면 그 하위 파일까지 <strong>발행 결과물 전체</strong>를 배치하세요. OpenCV의 네이티브 DLL은 NuGet을 통해 포함되며 <code>ffmpeg.exe</code>를 별도로 준비할 필요는 없습니다.</li>
     </ol>
     <pre class="tree"><code>C:\dev\
 ├── WorkAliveWorkerService.exe
 ├── WorkAliveWorkerService.dll
-├── ffmpeg.exe
-├── 기타 발행 결과물
+├── OpenCvSharp.dll
+├── OpenCvSharpExtern.dll 및 기타 발행 결과물
 └── Videos\  ← 코드에서 자동 생성
-    └── yyyyMMdd_HHmmss.mp4</code></pre>
-    <p>서비스 시작 시 한 번 녹화해 실행 파일 폴더 아래 <code>Videos</code>에 MP4로 저장한 뒤 대기합니다. 기존 <code>Program.cs</code>와 설치·삭제 스크립트는 그대로 사용합니다.</p>
+    └── yyyyMMdd_HHmmss_fff.mp4</code></pre>
+    <p>서비스 시작 시 한 번, 기본 30초·30 FPS로 소리 없는 MP4를 저장한 뒤 대기합니다. 촬영은 DirectShow, H.264 인코딩은 Windows Media Foundation을 사용합니다. 해당 Windows 환경에서 Media Foundation/H.264 인코더를 사용할 수 있어야 합니다. 녹화 오류는 로그에 남기고 서비스는 대기 상태를 유지합니다.</p>
   </section>
 
   <section id="camera-recorder" class="script" aria-labelledby="camera-recorder-title">
     <div class="script-head">
-      <div><h2 id="camera-recorder-title">CameraRecorder.cs</h2><p>FFmpeg 실행과 녹화 완료·취소 처리</p></div>
+      <div><h2 id="camera-recorder-title">CameraRecorder.cs</h2><p>OpenCvSharp로 카메라 입력·MP4 저장·취소 처리</p></div>
       <div class="actions">
         <button class="copy" type="button" data-copy data-source="camera-recorder-code" data-filename="CameraRecorder.cs" aria-label="CameraRecorder.cs 전체 코드 복사">코드 복사</button>
       </div>
     </div>
     <span id="camera-recorder-code-status" class="status" role="status" aria-live="polite"></span>
-    <pre tabindex="0" aria-label="CameraRecorder.cs 전체 코드"><code id="camera-recorder-code" class="language-csharp" data-filename="CameraRecorder.cs">using System.Diagnostics;
+    <pre tabindex="0" aria-label="CameraRecorder.cs 전체 코드"><code id="camera-recorder-code" class="language-csharp" data-filename="CameraRecorder.cs">using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenCvSharp;
 
 namespace WorkAliveWorkerService;
 
 public class CameraRecorder
 {
-    public async Task RecordAsync(
-        string cameraName,
+    public Task RecordAsync(
+        int cameraIndex,
         string outputPath,
         int durationSeconds,
         CancellationToken cancellationToken)
     {
-        string ffmpegPath = Path.Combine(
-            AppContext.BaseDirectory, &quot;ffmpeg.exe&quot;);
+        if (cameraIndex &lt; 0)
+            throw new ArgumentOutOfRangeException(nameof(cameraIndex));
 
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = ffmpegPath,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardError = true
-        };
+        if (durationSeconds &lt;= 0)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds));
 
-        string[] arguments =
-        {
-            &quot;-nostdin&quot;,
-            &quot;-f&quot;, &quot;dshow&quot;,
-            &quot;-i&quot;, $&quot;video={cameraName}&quot;,
-            &quot;-t&quot;, durationSeconds.ToString(),
-            &quot;-c:v&quot;, &quot;libx264&quot;,
-            &quot;-pix_fmt&quot;, &quot;yuv420p&quot;,
-            &quot;-an&quot;,
-            outputPath
-        };
+        if (string.IsNullOrWhiteSpace(outputPath))
+            throw new ArgumentException(&quot;Output path is required.&quot;, nameof(outputPath));
 
-        foreach (string argument in arguments)
+        // OpenCV&#x27;s camera reads are synchronous; keep them off the service startup thread.
+        return Task.Run(
+            () =&gt; Record(cameraIndex, outputPath, durationSeconds, cancellationToken),
+            cancellationToken);
+    }
+
+    private static void Record(
+        int cameraIndex,
+        string outputPath,
+        int durationSeconds,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var capture = new VideoCapture(
+            cameraIndex, VideoCaptureAPIs.DSHOW);
+
+        if (!capture.IsOpened())
+            throw new IOException($&quot;Could not open camera index {cameraIndex}.&quot;);
+
+        const int framesPerSecond = 30;
+        capture.Set(VideoCaptureProperties.Fps, framesPerSecond);
+
+        using var frame = new Mat();
+
+        if (!capture.Read(frame) || frame.Empty())
+            throw new IOException(&quot;Could not read a frame from the camera.&quot;);
+
+        // Use Windows Media Foundation&#x27;s H.264 encoder; no external EXE is launched.
+        using var writer = new VideoWriter(
+            outputPath,
+            VideoCaptureAPIs.MSMF,
+            VideoWriter.FourCC(&#x27;H&#x27;, &#x27;2&#x27;, &#x27;6&#x27;, &#x27;4&#x27;),
+            framesPerSecond,
+            frame.Size());
+
+        if (!writer.IsOpened())
         {
-            startInfo.ArgumentList.Add(argument);
+            throw new IOException(
+                &quot;Could not open the MP4 writer. Check the output path and &quot; +
+                &quot;Windows Media Foundation / H.264 encoder availability.&quot;);
         }
 
-        using var process = new Process
-        {
-            StartInfo = startInfo
-        };
+        int totalFrames = checked(durationSeconds * framesPerSecond);
+        int framesWritten = 0;
+        using var nextFrame = new Mat();
+        var clock = Stopwatch.StartNew();
 
-        process.Start();
-
-        var errorTask = process.StandardError.ReadToEndAsync();
-
-        try
+        while (framesWritten &lt; totalFrames)
         {
-            await process.WaitForExitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            if (!process.HasExited)
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Repeat or drop frames to keep the saved video&#x27;s duration tied to elapsed time.
+            int framesDue = (int)Math.Min(
+                totalFrames,
+                Math.Floor(clock.Elapsed.TotalSeconds * framesPerSecond) + 1);
+
+            while (framesWritten &lt; framesDue)
             {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                writer.Write(frame);
+                framesWritten++;
             }
 
-            throw;
+            if (framesWritten == totalFrames)
+                break;
+
+            if (!capture.Read(nextFrame) || nextFrame.Empty())
+                throw new IOException(&quot;The camera stopped delivering frames.&quot;);
+
+            if (nextFrame.Size() != frame.Size())
+                throw new IOException(&quot;The camera frame size changed during recording.&quot;);
+
+            nextFrame.CopyTo(frame);
         }
 
-        string error = await errorTask;
-
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException(error);
-        }
+        // The using statements finalize the MP4 and release the camera on return or cancellation.
     }
 }
 </code></pre>
@@ -166,7 +200,14 @@ public class CameraRecorder
       </div>
     </div>
     <span id="worker-code-status" class="status" role="status" aria-live="polite"></span>
-    <pre tabindex="0" aria-label="Worker.cs 전체 코드"><code id="worker-code" class="language-csharp" data-filename="Worker.cs">namespace WorkAliveWorkerService;
+    <pre tabindex="0" aria-label="Worker.cs 전체 코드"><code id="worker-code" class="language-csharp" data-filename="Worker.cs">using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace WorkAliveWorkerService;
 
 public class Worker : BackgroundService
 {
@@ -181,39 +222,59 @@ public class Worker : BackgroundService
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        string cameraName = &quot;USB Camera&quot;;
+        int cameraIndex = 0;
         int durationSeconds = 30;
 
-        string saveDirectory = Path.Combine(
-            AppContext.BaseDirectory, &quot;Videos&quot;);
+        try
+        {
+            string saveDirectory = Path.Combine(
+                AppContext.BaseDirectory, &quot;Videos&quot;);
 
-        Directory.CreateDirectory(saveDirectory);
+            Directory.CreateDirectory(saveDirectory);
 
-        string fileName =
-            $&quot;{DateTime.Now:yyyyMMdd_HHmmss}.mp4&quot;;
+            string fileName =
+                $&quot;{DateTime.Now:yyyyMMdd_HHmmss_fff}.mp4&quot;;
 
-        string outputPath = Path.Combine(
-            saveDirectory, fileName);
+            string outputPath = Path.Combine(saveDirectory, fileName);
 
-        _logger.LogInformation(&quot;Recording started.&quot;);
+            _logger.LogInformation(
+                &quot;Recording started. Camera index: {CameraIndex}&quot;, cameraIndex);
 
-        await _recorder.RecordAsync(
-            cameraName,
-            outputPath,
-            durationSeconds,
-            stoppingToken);
+            await _recorder.RecordAsync(
+                cameraIndex,
+                outputPath,
+                durationSeconds,
+                stoppingToken);
 
-        _logger.LogInformation(
-            &quot;Recording completed: {Path}&quot;, outputPath);
+            _logger.LogInformation(
+                &quot;Recording completed: {Path}&quot;, outputPath);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogInformation(&quot;Recording cancelled because the service is stopping.&quot;);
+            return;
+        }
+        catch (Exception exception)
+        {
+            // A recording error is logged without terminating the service.
+            _logger.LogError(exception, &quot;Recording failed. The service will remain running.&quot;);
+        }
 
-        await Task.Delay(
-            Timeout.Infinite, stoppingToken);
+        try
+        {
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal service shutdown.
+        }
     }
 }
 </code></pre>
   </section>
 
-  <p class="note">두 C# 파일은 원래 대화의 코드를 수정 없이 수록했습니다. 실제 Windows 환경에서 컴파일 및 실행 검증은 하지 않았습니다.</p>
+  <p class="note">2026-12-04 수정: OpenCvSharp 라이브러리 방식으로 교체했습니다. NuGet 패키지를 사용한 .NET 8 / Windows x64 대상 컴파일·발행 검사를 수행했습니다. 실제 Windows에서의 서비스 실행, USB 카메라 촬영 및 MP4 재생 검증은 하지 않았습니다. 중지 요청은 프레임 읽기 사이에서 반영되며, 정상 중지·취소 시 <code>using</code>으로 MP4 기록을 마무리하고 카메라를 해제합니다.</p>
+  <p class="note">참고: <a href="https://shimat.github.io/opencvsharp/articles/guides/video-io.html">OpenCvSharp 영상 입출력</a> · <a href="https://www.nuget.org/packages/OpenCvSharp4/4.14.0.20261127">관리 라이브러리 패키지</a> · <a href="https://www.nuget.org/packages/OpenCvSharp4.runtime.win/4.14.0.20261127">Windows 네이티브 런타임 패키지</a></p>
   <noscript><p class="note">스크립트 실행이 꺼져 있어 버튼을 사용할 수 없습니다. 표시된 코드를 직접 선택해 복사하세요.</p></noscript>
   <footer><a href="../index.html">← OpenClaw Research 보고서 목록</a></footer>
 </main>
